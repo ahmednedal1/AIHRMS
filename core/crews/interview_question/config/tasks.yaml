@@ -1,31 +1,32 @@
 interview_question_task:
   description: |
-    Candidate resume: {candidate_resume}
-    Job title: {job_title}
-    Job description: {job_description}
-    Screening report: {screening_report}
+    ### Inputs:
+    - **candidate_resume:** {candidate_resume}
+    - **job_title:** {job_title}
+    - **job_description:** {job_description}
+    - **screening_report:** {screening_report}
 
-    Write three groups of interview questions:
+    ### Task:
+    Design an interview guide for this candidate and role.
+    1. Read the candidate_resume, the job_description and the screening_report.
+    2. Generate 5 **technical** questions that verify the candidate's claimed
+       technical skills and probe the missing skills from the screening report.
+    3. Generate 4 **behavioral** questions that assess soft skills and culture
+       fit relevant to the role.
+    4. Generate 3 **follow-up** questions that dig deeper into specific
+       experiences or gaps mentioned in the resume or screening report.
 
-    1. Technical questions: Verify the candidate's stated skills against the
-       job requirements and probe missing skills identified in the screening report.
-    2. Behavioral questions: Ask for examples of communication, teamwork,
-       and other soft skills. Assess how those examples relate to the role.
-    3. Follow-up questions: Dig into specific projects, responsibilities,
-       results, or gaps mentioned in the resume or screening report.
+    Make every question specific to this candidate and role. Avoid generic,
+    copy-paste questions. Format your answer as JSON matching expected_output.
 
-    Base the questions on the supplied information. When a skill or experience
-    is unclear, ask the candidate to explain it or give an example.
-
-  expected_output: |
-    Return a single valid JSON object with exactly the three keys shown below.
-    Each value must be a list of strings. Write questions tailored to the
-    supplied inputs. Return only the JSON object, without Markdown fences.
+  expected_output: >
+    Return ONLY a JSON object (do NOT wrap it in ```json fences, start directly
+    with {) using this exact structure:
 
     {
-      "technical_questions": ["How did you use Python in a project?"],
-      "behavioral_questions": ["Tell me about a time you resolved a disagreement on your team."],
-      "follow_up_questions": ["What was your contribution to the project described in your resume?"]
+      "technical_questions": ["question", "..."],
+      "behavioral_questions": ["question", "..."],
+      "follow_up_questions": ["question", "..."]
     }
 
   agent: interview_question_generator

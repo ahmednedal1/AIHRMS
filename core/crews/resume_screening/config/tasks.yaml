@@ -25,15 +25,15 @@ resume_screening_task:
        from the resume. Do not assume or invent qualifications.
 
     7. Recommend exactly one of:
-       "proceed" = strong match, invite to interview.
-       "hold" = partial match, needs human review.
-       "reject" = weak match.
+       - "proceed" = strong match, invite to interview.
+       - "hold" = partial match, needs human review.
+       - "reject" = weak match.
 
     8. Write a short 2-3 sentence summary justifying the score
        and recommendation.
 
   expected_output: >
-    Return ONLY a JSON object (do NOT wrap it in json fences, start directly
+    Return ONLY a JSON object (do NOT wrap it in ```json fences, start directly
     with {) using this exact structure:
 
     {
