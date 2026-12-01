@@ -1,7 +1,13 @@
 from rest_framework import serializers
-from ..models import ScreeningResult
+
+from core.models import ScreeningResult
+
 
 class ScreeningResultSerializer(serializers.ModelSerializer):
+    recommendation_display = serializers.CharField(
+        source="get_recommendation_display", read_only=True
+    )
+
     class Meta:
         model = ScreeningResult
         fields = [
@@ -12,8 +18,8 @@ class ScreeningResultSerializer(serializers.ModelSerializer):
             "strengths",
             "missing_skills",
             "recommendation",
+            "recommendation_display",
             "summary",
-            "raw_report",
             "generated_at",
         ]
         read_only_fields = fields

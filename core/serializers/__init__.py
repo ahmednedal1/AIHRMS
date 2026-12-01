@@ -1,6 +1,15 @@
-from .department import DepartmentSerializer
-from .job_position import JobPositionSerializer
-from .candidate import CandidateSerializer
-from .resume import ResumeSerializer
-from .screening_result import ScreeningResultSerializer
-from .interview_question_set import InterviewQuestionSetSerializer
+from .candidate_serializer import CandidateSerializer
+from .department_serializer import DepartmentSerializer
+from .interview_question_set_serializer import InterviewQuestionSetSerializer
+from .job_position_serializer import JobPositionSerializer
+from .resume_serializer import ResumeSerializer
+from .screening_result_serializer import ScreeningResultSerializer
+
+__all__ = [
+    "CandidateSerializer",
+    "DepartmentSerializer",
+    "InterviewQuestionSetSerializer",
+    "JobPositionSerializer",
+    "ResumeSerializer",
+    "ScreeningResultSerializer",
+]
