@@ -1,13 +1,21 @@
+"""API routes for the core app (function-based views with @api_view)."""
 from django.urls import path
 
-from .views import create_candidate,create_department, create_job_position, interview_question_set_detail, screening_result_detail, upload_resume
-
+from core import views
 
 urlpatterns = [
-    path("departments/", create_department, name="department-create"),
-    path("job-positions/", create_job_position, name="job-position-create"),
-    path("candidates/", create_candidate, name="candidate-create"),
-    path("resumes/", upload_resume, name="resume-upload"),
-    path("screening-results/<int:pk>/", screening_result_detail, name="screening-result-detail"),
-    path("interview-question-sets/<int:pk>/",interview_question_set_detail, name="interview-question-set-detail"),
+    path("departments/", views.create_department, name="create-department"),
+    path("job-positions/", views.create_job_position, name="create-job-position"),
+    path("candidates/", views.create_candidate, name="create-candidate"),
+    path("resumes/", views.upload_resume, name="upload-resume"),
+    path(
+        "screening-results/<int:pk>/",
+        views.get_screening_result,
+        name="view-screening-result",
+    ),
+    path(
+        "interview-question-sets/<int:pk>/",
+        views.get_interview_question_set,
+        name="view-interview-questions",
+    ),
 ]
