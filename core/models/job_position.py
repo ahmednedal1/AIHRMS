@@ -1,19 +1,25 @@
-﻿from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from .department import Department
 
 
 class JobPosition(models.Model):
-    department = models.ForeignKey( Department, on_delete=models.CASCADE, related_name="job_positions")
-    title = models.CharField(max_length=100)
+    """An open role a candidate can be screened against."""
+
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.CASCADE,
+        related_name="job_positions",
+    )
+    title = models.CharField(max_length=255)
     description = models.TextField()
-    required_skills = ArrayField(models.CharField(max_length=100))
+    # A JSON list of required skills, e.g. ["Python", "Django", "SQL"].
+    required_skills = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "job_positions"
-        ordering = ["title" , "id"]
+        ordering = ["-created_at"]
 
-    def __str__(self):
-        return self.title
+    def __str__(self) -> str:
+        return f"{self.title} ({self.department.name})"
