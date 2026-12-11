@@ -26,7 +26,6 @@ class JobPositionSerializer(serializers.ModelSerializer):
         return value
 
     def validate_required_skills(self, value):
-        """required_skills must be a list of non-empty strings, without duplicates."""
         if not isinstance(value, list):
             raise serializers.ValidationError("required_skills must be a list of strings.")
 

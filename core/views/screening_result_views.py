@@ -6,10 +6,8 @@ from core.models import ScreeningResult
 from core.serializers import ScreeningResultSerializer
 
 
-# HRMS-117 — View Screening Result
 @api_view(["GET"])
 def get_screening_result(request, pk):
-    """GET /api/screening-results/<int:pk>/"""
     try:
         screening = ScreeningResult.objects.get(pk=pk)
     except ScreeningResult.DoesNotExist:

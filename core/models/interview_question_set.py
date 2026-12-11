@@ -6,12 +6,6 @@ from .screening_result import ScreeningResult
 
 
 class InterviewQuestionSet(models.Model):
-    """
-    Technical, behavioral and follow-up interview questions for a candidate
-    and a job position. These records will later be produced by the AI
-    interview-question agent; for now they are added via the admin.
-    """
-
     candidate = models.ForeignKey(
         Candidate,
         on_delete=models.CASCADE,
@@ -22,7 +16,6 @@ class InterviewQuestionSet(models.Model):
         on_delete=models.CASCADE,
         related_name="interview_question_sets",
     )
-    # Optional link to the screening result that informed these questions.
     screening_result = models.ForeignKey(
         ScreeningResult,
         on_delete=models.SET_NULL,

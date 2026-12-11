@@ -1,44 +1,45 @@
 import json
+from crewai.flow import Flow, listen, or_, router, start
 
-from crewai.flow import Flow, listen, start
-
-from core.crews import InterviewQuestionCrew, ResumeScreeningCrew
-from core.models import (
-    Candidate,
-    InterviewQuestionSet,
-    JobPosition,
-    Resume,
-    ScreeningResult,
-)
-from core.services import ResumeParser
+from core.crews import ResumeScreeningCrew, InterviewQuestionCrew
+from core.models import Candidate, JobPosition, Resume, ScreeningResult, InterviewQuestionSet
 from core.utils import parse_json_output
-
+from core.services import ResumeParser
 from .schema import HRPipelineState
 
+VALID_RECOMMENDATIONS ={"proceed", "hold", "reject"}
 
 class HrPipelineFlow(Flow[HRPipelineState]):
 
     @start()
     async def screen_resume(self):
-        result = await (
+        result = await(
             ResumeScreeningCrew().crew().kickoff_async(
                 inputs={
                     "candidate_resume": self.state.candidate_resume,
                     "job_title": self.state.job_title,
                     "job_description": self.state.job_description,
-                    "required_skills": self.state.required_skills,
+                    "required_skills": self.state.required_skills
                 }
             )
         )
         try:
             self.state.screening_output = parse_json_output(result.raw)
-        except json.JSONDecodeError:
-            self.state.screening_output = {"error": "Invalid JSON"}
+        except json.JSONDecodeError as exc:
+            self.state.screening_output = {"error": "Invalid JSON returned by screen resume agent"}
         return self.state.screening_output
 
-    @listen(screen_resume)
+    @router(screen_resume)
+    def router_screen_resume(self):
+        report = self.state.screening_output or {}
+        rec = str(report.get("recommendation", "hold")).lower().strip()
+        if rec not in VALID_RECOMMENDATIONS:
+            rec = "hold"
+        return rec
+
+    @listen(or_("proceed", "hold"))
     async def generate_questions(self):
-        result = await (
+        result = await(
             InterviewQuestionCrew().crew().kickoff_async(
                 inputs={
                     "candidate_resume": self.state.candidate_resume,
@@ -50,97 +51,94 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         )
         try:
             self.state.interview_output = parse_json_output(result.raw)
-        except json.JSONDecodeError:
-            self.state.interview_output = {"error": "Invalid JSON"}
+        except json.JSONDecodeError as exc:
+            self.state.interview_output = {"error": "Invalid JSON returned by interview agent"}
         return self.state.interview_output
 
-    @listen(generate_questions)
-    def combine_result(self):
+    @listen("reject")
+    def handle_reject(self):
+        self.state.interview_output = None
         self.state.final_output = {
-            "candidate_id": self.state.candidate_id,
-            "job_position_id": self.state.job_position_id,
-            "screening_output": self.state.screening_output,
-            "interview_output": self.state.interview_output,
+            "screening_report": self.state.screening_output,
+            "interview_questions": None,
+        }
+        return self.state.final_output
+
+
+    @listen(generate_questions)
+    def combine_results(self):
+        self.state.final_output = {
+            "screening_report": self.state.screening_output,
+            "interview_questions": self.state.interview_output
         }
         return self.state.final_output
 
     @staticmethod
     def _load_inputs_from_db(candidate_id, job_position_id):
+
         candidate = Candidate.objects.get(pk=candidate_id)
         job_position = JobPosition.objects.get(pk=job_position_id)
         resume = (
             Resume.objects.filter(candidate=candidate)
-            .order_by("-uploaded_at")
-            .first()
+            .order_by("-uploaded_at")            .first()
         )
         if resume is None:
-            raise ValueError(f"Candidate {candidate.full_name} has no uploaded resume.")
+            raise ValueError(f"Candidate {candidate.full_name} has no uploaded resume")
+
         resume_text = ResumeParser.extract_text(resume.file)
+
         if not resume_text:
-            raise ValueError(
-                f"Uploaded resume of {candidate.full_name} appears to be empty."
-            )
+            raise ValueError(f"Uploaded resume of {candidate.full_name} appears to be empty")
 
         return candidate, resume_text, job_position
 
     def _persist_results(self, candidate, job_position):
+
         report = self.state.screening_output or {}
-        recommendation = str(report.get("recommendation", "hold")).lower()
-        valid_choices = {choice for choice, _ in ScreeningResult.Recommendation.choices}
-        if recommendation not in valid_choices:
-            recommendation = ScreeningResult.Recommendation.HOLD
+        recommendation = str(report.get("recommendation", "hold")).lower().strip()
+        if recommendation not in VALID_RECOMMENDATIONS:
+            recommendation = "hold"
 
-        try:
-            score = float(report.get("score", 0) or 0)
-        except (TypeError, ValueError):
-            score = 0.0
-        score = max(0.0, min(100.0, score))
-
-        screening_result = ScreeningResult.objects.create(
+        screening = ScreeningResult.objects.create(
             candidate=candidate,
             job_position=job_position,
-            score=score,
-            strengths=report.get("strengths") or [],
-            missing_skills=report.get("missing_skills") or [],
+            score=float(report.get("score", 0)),
+            strengths=report.get("strengths", []),
+            missing_skills=report.get("missing_skills", []),
             recommendation=recommendation,
-            summary=report.get("summary") or "",
-            raw_report=report,
+            summary=report.get("summary", ""),
+            raw_report=report
         )
 
-        questions = self.state.interview_output or {}
-        question_set = None
-        if questions and "error" not in questions:
-            question_set = InterviewQuestionSet.objects.create(
-                candidate=candidate,
-                job_position=job_position,
-                screening_result=screening_result,
-                technical_questions=questions.get("technical_questions") or [],
-                behavioral_questions=questions.get("behavioral_questions") or [],
-                follow_up_questions=questions.get("follow_up_questions") or [],
-            )
+        questions = self.state.interview_output
+        if not questions or "error" in questions:
+            return screening,None
 
-        self.state.final_output["screening_result_id"] = screening_result.id
-        self.state.final_output["interview_question_set_id"] = (
-            question_set.id if question_set else None
+        question_set = InterviewQuestionSet.objects.create(
+            candidate=candidate,
+            job_position=job_position,
+            screening_result=screening,
+            technical_questions=questions.get("technical_questions", []),
+            behavioral_questions=questions.get("behavioral_questions", []),
+            follow_up_questions=questions.get("follow_up_questions", []),
         )
-        return screening_result, question_set
+        return screening, question_set
 
     def kickoff(
-        self,
-        candidate_id=None,
-        job_position_id=None,
-        candidate_resume="",
-        job_title="",
-        job_description="",
-        required_skills="",
-        persist=None,
+            self,
+            candidate_id=None,
+            job_position_id=None,
+            candidate_resume="",
+            job_title="",
+            job_description="",
+            required_skills="",
+            persist=None,
     ):
+
         candidate = job_position = None
 
         if candidate_id is not None and job_position_id is not None:
-            candidate, resume_text, job_position = self._load_inputs_from_db(
-                candidate_id, job_position_id
-            )
+            candidate, resume_text, job_position = self._load_inputs_from_db(candidate_id, job_position_id)
             self.state.candidate_id = candidate.id
             self.state.job_position_id = job_position.id
             self.state.candidate_resume = resume_text

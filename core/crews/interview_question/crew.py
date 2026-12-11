@@ -30,4 +30,3 @@ class InterviewQuestionCrew:
             process=Process.sequential,
             verbose=True,
         )
-

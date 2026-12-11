@@ -6,10 +6,8 @@ from core.models import InterviewQuestionSet
 from core.serializers import InterviewQuestionSetSerializer
 
 
-# HRMS-118 — View Interview Questions
 @api_view(["GET"])
 def get_interview_question_set(request, pk):
-    """GET /api/interview-question-sets/<int:pk>/"""
     try:
         question_set = InterviewQuestionSet.objects.get(pk=pk)
     except InterviewQuestionSet.DoesNotExist:

@@ -14,7 +14,6 @@ def parse_json_output(raw: str) -> dict:
 
     text = (raw or "").strip()
     if text.startswith("```"):
-        # Remove the opening fence (``` or ```json) and the trailing fence.
         text = text.split("```", 2)[1] if text.count("```") >= 2 else text
         if text.lstrip().lower().startswith("json"):
             text = text.lstrip()[4:]

@@ -4,8 +4,6 @@ from .department import Department
 
 
 class JobPosition(models.Model):
-    """An open role a candidate can be screened against."""
-
     department = models.ForeignKey(
         Department,
         on_delete=models.CASCADE,
@@ -13,7 +11,6 @@ class JobPosition(models.Model):
     )
     title = models.CharField(max_length=255)
     description = models.TextField()
-    # A JSON list of required skills, e.g. ["Python", "Django", "SQL"].
     required_skills = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

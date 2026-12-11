@@ -13,7 +13,6 @@ class ResumeSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "uploaded_at"]
 
     def validate_file(self, value):
-        """Only accept resume file types we can read, up to a size limit."""
         allowed = tuple(f".{ext}" for ext in ALLOWED_RESUME_EXTENSIONS)
         if not value.name.lower().endswith(allowed):
             raise serializers.ValidationError(

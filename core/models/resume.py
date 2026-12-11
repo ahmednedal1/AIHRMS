@@ -7,14 +7,11 @@ ALLOWED_RESUME_EXTENSIONS = ["pdf", "docx", "txt"]
 
 
 class Resume(models.Model):
-    """An uploaded resume file belonging to a candidate."""
-
     candidate = models.ForeignKey(
         Candidate,
         on_delete=models.CASCADE,
         related_name="resumes",
     )
-    # Files are stored under MEDIA_ROOT/resumes/
     file = models.FileField(
         upload_to="resumes/",
         validators=[FileExtensionValidator(ALLOWED_RESUME_EXTENSIONS)],

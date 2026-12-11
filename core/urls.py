@@ -1,7 +1,14 @@
-"""API routes for the core app (function-based views with @api_view)."""
 from django.urls import path
 
 from core import views
+from core.views import (
+    EvaluateInterviewView,
+    InterviewSessionDetailView,
+    RecordAnswerView,
+    SendInterviewView,
+    TwilioWhatsAppWebhookView,
+)
+
 
 urlpatterns = [
     path("departments/", views.create_department, name="create-department"),
@@ -17,5 +24,26 @@ urlpatterns = [
         "interview-question-sets/<int:pk>/",
         views.get_interview_question_set,
         name="view-interview-questions",
+    ),
+    path(
+        "whatsapp/webhook/",
+        TwilioWhatsAppWebhookView.as_view(),
+        name="whatsapp-webhook",
+    ),
+    path("interviews/send/", SendInterviewView.as_view(), name="send-interview"),
+    path(
+        "interviews/<int:pk>/",
+        InterviewSessionDetailView.as_view(),
+        name="interview-session-detail",
+    ),
+    path(
+        "interviews/<int:pk>/answer/",
+        RecordAnswerView.as_view(),
+        name="record-interview-answer",
+    ),
+    path(
+        "interviews/<int:pk>/evaluate/",
+        EvaluateInterviewView.as_view(),
+        name="evaluate-interview",
     ),
 ]

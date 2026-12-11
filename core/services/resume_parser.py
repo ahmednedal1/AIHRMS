@@ -1,48 +1,44 @@
-"""Extract plain text from uploaded resume files (.pdf, .docx, .txt)."""
-from pathlib import Path
-
-from docx import Document
-from pypdf import PdfReader
 
 
 class ResumeParser:
-    """Helper service to read plain text out of a resume file (PDF, DOCX, TXT)."""
 
-    @classmethod
-    def extract_text(cls, file_or_path) -> str:
-        """
-        Accepts a Django FieldFile / UploadedFile or a filesystem path string / Path
-        and returns the extracted plain text.
-        """
-        path = Path(
-            file_or_path.path if hasattr(file_or_path, "path") else str(file_or_path)
-        )
-        ext = path.suffix.lower().lstrip(".")
+    @staticmethod
+    def extract_text(file_filed) -> str:
 
-        if ext == "pdf":
-            return cls._read_pdf(path)
-        if ext == "docx":
-            return cls._read_docx(path)
-        if ext == "txt":
-            return cls._read_txt(path)
+        name = (getattr(file_filed, "name", "") or "").lower()
 
-        raise ValueError(f"Unsupported resume file type: .{ext}")
-
-    @classmethod
-    def _read_pdf(cls, path: Path) -> str:
         try:
-            reader = PdfReader(str(path))
-            pages = [page.extract_text() or "" for page in reader.pages]
-            return "\n".join(pages).strip()
-        except Exception:
-            return cls._read_txt(path)
+            if name.endswith(".pdf"):
+                return ResumeParser._extract_pdf(file_filed)
+            if name.endswith(".docx"):
+                return ResumeParser._extract_docx(file_filed)
+
+            file_filed.open("rb")
+            data = file_filed.read()
+            file_filed.close()
+            return data.decode("utf-8", errors="ignore")
+        except Exception as exc:
+            raise ValueError(f"Could not read resume file: {exc}") from exc
 
     @staticmethod
-    def _read_docx(path: Path) -> str:
-        doc = Document(str(path))
-        paragraphs = [p.text for p in doc.paragraphs if p.text]
-        return "\n".join(paragraphs).strip()
+    def _extract_pdf(file_filed) -> str:
+        import pdfplumber
+        text_parts=[]
+        file_filed.open("rb")
+        with pdfplumber.open(file_filed) as pdf:
+            for page in pdf.pages:
+                text_parts.append(page.extract_text() or "")
+        file_filed.close()
+        return "\n".join(text_parts).strip()
 
     @staticmethod
-    def _read_txt(path: Path) -> str:
-        return path.read_text(encoding="utf-8", errors="ignore").strip()
+    def _extract_docx(file_filed) -> str:
+        import docx
+        file_filed.open("rb")
+        document = docx.Document(file_filed)
+        file_filed.close()
+        return "\n".join(paragraph.text for paragraph in document.paragraphs).strip()
+
+
+
+

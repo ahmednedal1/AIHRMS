@@ -1,4 +1,3 @@
-"""Register HR models so they can be managed from the Django admin site."""
 from django.contrib import admin
 
 from core.models import (
@@ -8,6 +7,11 @@ from core.models import (
     JobPosition,
     Resume,
     ScreeningResult,
+    AnswerEvaluation,
+    InterviewAnswer,
+    InterviewSession,
+
+
 )
 
 
@@ -52,3 +56,51 @@ class InterviewQuestionSetAdmin(admin.ModelAdmin):
     list_filter = ("job_position",)
     search_fields = ("candidate__full_name", "job_position__title")
     list_select_related = ("candidate", "job_position")
+
+
+
+@admin.register(InterviewSession)
+class InterviewSessionAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "candidate",
+        "job_position",
+        "status",
+        "current_index",
+        "candidate_number",
+        "created_at",
+    )
+
+
+    list_filter = ("status", "job_position")
+    search_fields = ("candidate__full_name", "job_position__title", "candidate_number")
+    list_select_related = ("candidate", "job_position", "question_set")
+
+
+
+@admin.register(InterviewAnswer)
+class InterviewAnswerAdmin(admin.ModelAdmin):
+    list_display = ("id", "session", "order", "category", "answered_at")
+    list_filter = ("category",)
+    search_fields = ("question_text", "answer_text")
+    list_select_related = ("session",)
+
+
+
+
+
+@admin.register(AnswerEvaluation)
+class AnswerEvaluationAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "session",
+        "interview_score",
+        "final_score",
+        "final_recommendation",
+        "generated_at",
+    )
+
+
+    list_filter = ("final_recommendation",)
+    search_fields = ("session__candidate__full_name", "summary")
+    list_select_related = ("session", "session__candidate", "session__job_position")

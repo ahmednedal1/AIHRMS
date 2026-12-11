@@ -13,7 +13,6 @@ class DepartmentSerializer(serializers.ModelSerializer):
         value = value.strip()
         if not value:
             raise serializers.ValidationError("Department name cannot be blank.")
-        # Case-insensitive duplicate check ("HR" and "hr" are the same department).
         if Department.objects.filter(name__iexact=value).exists():
             raise serializers.ValidationError("A department with this name already exists.")
         return value
