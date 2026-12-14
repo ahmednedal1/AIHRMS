@@ -146,27 +146,37 @@ class WhatsAppService:
         return parsed.action == "run"
 
     @staticmethod
+    def uses_whats360() -> bool:
+        return bool(settings.WHATS360_TOKEN and settings.WHATS360_INSTANCE_ID)
+
+    # @staticmethod
+    # def uses_twilio() -> bool:
+    #     return bool(
+    #         settings.TWILIO_ACCOUNT_SID
+    #         and settings.TWILIO_AUTH_TOKEN
+    #         and settings.TWILIO_WHATSAPP_FROM
+    #     )
+
+    @staticmethod
     def can_send() -> bool:
-        return bool(
-            settings.TWILIO_ACCOUNT_SID
-            and settings.TWILIO_AUTH_TOKEN
-            and settings.TWILIO_WHATSAPP_FROM
-        )
+        return WhatsAppService.uses_whats360()
+        # return WhatsAppService.uses_whats360() or WhatsAppService.uses_twilio()
 
     @staticmethod
     def send(to: str, text: str) -> None:
-        from twilio.rest import Client
+        _send_via_whats360(to, text)
 
-        client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
-        pieces = split_message(text)
-        for index, piece in enumerate(pieces):
-            if index > 0:
-                time.sleep(3)
-            client.messages.create(
-                from_=settings.TWILIO_WHATSAPP_FROM,
-                to=to,
-                body=piece,
-            )
+        # from twilio.rest import Client
+        #
+        # client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
+        # for index, piece in enumerate(split_message(text)):
+        #     if index > 0:
+        #         time.sleep(3)
+        #     client.messages.create(
+        #         from_=settings.TWILIO_WHATSAPP_FROM,
+        #         to=to,
+        #         body=piece,
+        #     )
 
 
 def _format_screening(candidate, job, screening) -> str:
@@ -201,3 +211,37 @@ def _format_questions(candidate, job, questions) -> str:
         + block("Behavioral", questions.behavioral_questions) + "\n"
         + block("Follow-up", questions.follow_up_questions)
     )
+
+
+def _to_whats360_jid(to: str) -> str:
+    raw = (to or "").strip()
+    if raw.lower().startswith("whatsapp:"):
+        raw = raw[len("whatsapp:"):]
+    if "@" in raw:
+        return raw
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    return f"{digits}@s.whatsapp.net"
+
+
+def _send_via_whats360(to: str, text: str) -> None:
+    import requests
+
+    jid = _to_whats360_jid(to)
+    for index, piece in enumerate(split_message(text)):
+        if index > 0:
+            time.sleep(2)
+        response = requests.get(
+            settings.WHATS360_API_URL,
+            params={
+                "token": settings.WHATS360_TOKEN,
+                "instance_id": settings.WHATS360_INSTANCE_ID,
+                "jid": jid,
+                "msg": piece,
+            },
+            timeout=20,
+        )
+        response.raise_for_status()
+        data = response.json()
+        if not data.get("success", True):
+            raise RuntimeError(data.get("message") or f"Whats360 send failed: {data}")
+

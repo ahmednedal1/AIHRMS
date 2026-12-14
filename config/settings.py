@@ -1,5 +1,4 @@
 from pathlib import Path
-
 from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -107,8 +106,12 @@ OPENAI_MODEL = config("OPENAI_MODEL")
 OPENAI_APIKEY = config("OPENAI_APIKEY")
 OPENAI_DEFAULT_TEMPERATURE = config("OPENAI_DEFAULT_TEMPERATURE", cast=float)
 
-TWILIO_ACCOUNT_SID = config("TWILIO_ACCOUNT_SID", default="")
-TWILIO_AUTH_TOKEN = config("TWILIO_AUTH_TOKEN", default="")
-TWILIO_WHATSAPP_FROM = config("TWILIO_WHATSAPP_FROM", default="")
+# TWILIO_ACCOUNT_SID = config("TWILIO_ACCOUNT_SID", default="")
+# TWILIO_AUTH_TOKEN = config("TWILIO_AUTH_TOKEN", default="")
+# TWILIO_WHATSAPP_FROM = config("TWILIO_WHATSAPP_FROM", default="")
+
+WHATS360_TOKEN = config("WHATS360_TOKEN", default="")
+WHATS360_INSTANCE_ID = config("WHATS360_INSTANCE_ID", default="")
+WHATS360_API_URL = config("WHATS360_API_URL", default="https://whats360.live/api/v1/send-text")
 
 INTERVIEW_MAX_QUESTIONS = config("INTERVIEW_MAX_QUESTIONS", default=0, cast=int)
