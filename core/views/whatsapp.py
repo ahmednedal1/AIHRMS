@@ -114,51 +114,57 @@ class TwilioWhatsAppWebhookView(View):
         return HttpResponse("WhatsApp webhook is live.")
 
     def post(self, request, *args, **kwargs):
+        reply_to = ""
         try:
-            payload = json.loads(request.body.decode("utf-8") or "{}")
-        except json.JSONDecodeError:
-            return JsonResponse({"status": "error", "detail": "Invalid JSON"}, status=400)
+            try:
+                payload = json.loads(request.body.decode("utf-8") or "{}")
+            except json.JSONDecodeError:
+                return JsonResponse({"status": "error", "detail": "Invalid JSON"}, status=400)
 
-        parsed_event = parse_whats360_payload(payload)
-        if parsed_event is None:
-            return JsonResponse({"status": "success"})
+            parsed_event = parse_whats360_payload(payload)
+            if parsed_event is None:
+                return JsonResponse({"status": "success"})
 
-        from_number, reply_to, message_text = parsed_event
+            from_number, reply_to, message_text = parsed_event
+            logger.info("Incoming WhatsApp message | from=%s | text=%r", from_number, message_text)
 
-        # message_text = request.POST.get("Body", "")
-        # from_number = request.POST.get("From", "")
-        # reply_to = from_number
+            def reply(text: str) -> HttpResponse:
+                return send_whats360_reply(reply_to, text)
 
-        def reply(text: str) -> HttpResponse:
-            return send_whats360_reply(reply_to, text)
-            # return build_twiml_reply(text)
+            session = InterviewSessionService.find_active_session(from_number)
+            if session is not None:
+                result = InterviewSessionService.record_reply(session, message_text)
+                response = reply(result["reply"])
+                if result["finished"] and WhatsAppService.can_send():
+                    threading.Thread(
+                        target=run_evaluation_in_background,
+                        args=(session.id,),
+                        daemon=True,
+                    ).start()
+                return response
 
-        session = InterviewSessionService.find_active_session(from_number)
-        if session is not None:
-            result = InterviewSessionService.record_reply(session, message_text)
-            response = reply(result["reply"])
-            if result["finished"] and WhatsAppService.can_send():
+            parsed = WhatsAppService.parse(message_text)
+
+            can_reply_later = WhatsAppService.can_send() and reply_to
+            if WhatsAppService.is_slow(parsed) and can_reply_later:
+                response = reply(
+                    "⏳ Screening started. I'll send the report and interview "
+                    "questions here in a moment."
+                )
                 threading.Thread(
-                    target=run_evaluation_in_background,
-                    args=(session.id,),
+                    target=run_pipeline_in_background,
+                    args=(reply_to, parsed),
                     daemon=True,
                 ).start()
-            return response
+                return response
 
-        parsed = WhatsAppService.parse(message_text)
-
-        can_reply_later = WhatsAppService.can_send() and reply_to
-        if WhatsAppService.is_slow(parsed) and can_reply_later:
-            response = reply(
-                "⏳ Screening started. I'll send the report and interview "
-                "questions here in a moment."
-            )
-            threading.Thread(
-                target=run_pipeline_in_background,
-                args=(reply_to, parsed),
-                daemon=True,
-            ).start()
-            return response
-
-        reply_text = WhatsAppService.handle(parsed, from_number)
-        return reply(reply_text)
+            reply_text = WhatsAppService.handle(parsed, from_number)
+            return reply(reply_text)
+        except Exception:
+            logger.exception("Unhandled error in WhatsApp webhook")
+            if reply_to:
+                return send_whats360_reply(
+                    reply_to,
+                    "⚠️ Something went wrong. Please try again.",
+                )
+            return JsonResponse({"status": "error"}, status=200)

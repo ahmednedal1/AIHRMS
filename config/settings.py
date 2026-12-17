@@ -115,3 +115,22 @@ WHATS360_INSTANCE_ID = config("WHATS360_INSTANCE_ID", default="")
 WHATS360_API_URL = config("WHATS360_API_URL", default="https://whats360.live/api/v1/send-text")
 
 INTERVIEW_MAX_QUESTIONS = config("INTERVIEW_MAX_QUESTIONS", default=0, cast=int)
+
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+
+
+    "loggers": {
+        "core": {
+            "handlers": ["console"],
+            "level": "INFO",
+        },
+    },
+}

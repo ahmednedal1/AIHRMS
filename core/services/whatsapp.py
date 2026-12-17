@@ -97,7 +97,7 @@ class WhatsAppService:
 
         if parsed.action == "send":
             if not WhatsAppService.can_send():
-                return "Twilio is not configured, so I can't message the candidate."
+                return "WhatsApp is not configured, so I can't message the candidate."
             try:
                 session, invite = InterviewSessionService.send_invite(
                     candidate, job, hr_number=from_number
@@ -164,6 +164,7 @@ class WhatsAppService:
 
     @staticmethod
     def send(to: str, text: str) -> None:
+        logger.info("Outgoing WhatsApp message | to=%s | text=%r", to, text)
         _send_via_whats360(to, text)
 
         # from twilio.rest import Client
