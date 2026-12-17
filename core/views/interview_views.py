@@ -27,7 +27,11 @@ class SendInterviewView(APIView):
         job = get_object_or_404(JobPosition, pk=serializer.validated_data["job_position_id"])
 
         try:
-            session, invite_text = InterviewSessionService.send_invite(candidate, job)
+            session, invite_text = InterviewSessionService.send_invite(
+                candidate,
+                job,
+                hr_number=serializer.validated_data.get("hr_number", ""),
+            )
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
@@ -43,8 +47,10 @@ class SendInterviewView(APIView):
             try:
                 WhatsAppService.send("whatsapp:" + session.candidate_number, invite_text)
             except Exception as exc:
-                logger.warning("Twilio invite send failed: %s", exc)
+                logger.warning("WhatsApp invite send failed: %s", exc)
                 data["warning"] = f"Invite not delivered: {exc}"
+        else:
+            data["warning"] = "WhatsApp is not configured; invite was not delivered."
 
         return Response(data, status=status.HTTP_201_CREATED)
 

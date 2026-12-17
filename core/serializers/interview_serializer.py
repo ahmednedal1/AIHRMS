@@ -71,6 +71,7 @@ class InterviewSessionSerializer(serializers.ModelSerializer):
 class SendInterviewSerializer(serializers.Serializer):
     candidate_id = serializers.IntegerField()
     job_position_id = serializers.IntegerField()
+    hr_number = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class RecordAnswerSerializer(serializers.Serializer):
