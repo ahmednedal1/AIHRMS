@@ -30,8 +30,12 @@ class InterviewEvaluationFlow(Flow[InterviewEvaluationState]):
             )
         )
         try:
-            self.state.evaluation_output = parse_json_output(result.raw)
-        except json.JSONDecodeError:
+            parsed = parse_json_output(result.raw)
+            if not isinstance(parsed, dict):
+                raise ValueError("Evaluation output is not a JSON object")
+            self.state.evaluation_output = parsed
+
+        except (json.JSONDecodeError, ValueError):
             logger.exception("Invalid JSON returned by answer evaluator agent")
             self.state.evaluation_output = {
                 "error": "Invalid JSON returned by answer evaluator agent"
@@ -40,9 +44,17 @@ class InterviewEvaluationFlow(Flow[InterviewEvaluationState]):
 
     def _persist(self, session: InterviewSession) -> AnswerEvaluation:
         report = self.state.evaluation_output or {}
+        if not isinstance(report, dict) or "error" in report or "interview_score" not in report:
+            error_msg = (
+                report.get("error", "Invalid JSON returned by answer evaluator agent")
+                if isinstance(report, dict)
+                else "Invalid JSON returned by answer evaluator agent"
+            )
+            raise ValueError(error_msg)
 
         try:
             interview_score = float(report.get("interview_score", 0) or 0)
+
         except (TypeError, ValueError):
             interview_score = 0.0
         interview_score = max(0.0, min(100.0, interview_score))
@@ -50,6 +62,7 @@ class InterviewEvaluationFlow(Flow[InterviewEvaluationState]):
         if session.screening_result is not None:
             screening_score = float(session.screening_result.score)
             final_score = round(0.4 * screening_score + 0.6 * interview_score, 1)
+
         else:
             final_score = round(interview_score, 1)
 
