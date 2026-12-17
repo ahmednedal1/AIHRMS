@@ -55,7 +55,9 @@ class InterviewSessionService:
 
         question_set = (
             InterviewQuestionSet.objects.filter(
-                candidate=candidate, job_position=job_position
+                candidate=candidate,
+                job_position=job_position,
+                screening_result=screening,
             )
             .order_by("-generated_at")
             .first()
@@ -160,46 +162,45 @@ class InterviewSessionService:
             .first()
         )
 
-
-
-
-
     @staticmethod
     def record_reply(session: InterviewSession, text: str) -> dict:
         message = (text or "").strip()
 
-        if session.status == InterviewSession.Status.INVITED:
-            if message.upper() == "START":
-                session.status = InterviewSession.Status.IN_PROGRESS
-                session.started_at = timezone.now()
-                session.save(update_fields=["status", "started_at"])
+        with transaction.atomic():
+            session = InterviewSession.objects.select_for_update().get(pk=session.pk)
+
+            if session.status == InterviewSession.Status.INVITED:
+                if message.upper() == "START":
+                    session.status = InterviewSession.Status.IN_PROGRESS
+                    session.started_at = timezone.now()
+                    session.save(update_fields=["status", "started_at"])
+                    return {
+                        "reply": InterviewSessionService.format_question(session),
+                        "finished": False,
+                        "status": session.status,
+                    }
+
+
                 return {
-                    "reply": InterviewSessionService.format_question(session),
+                    "reply": "Reply START when you're ready.",
                     "finished": False,
+                    "status": session.status,
                 }
 
 
-            return {
-                "reply": "Reply START when you're ready.",
-                "finished": False,
-            }
+            if session.status == InterviewSession.Status.IN_PROGRESS:
+                if not message:
+                    return {
+                        "reply": InterviewSessionService.format_question(session),
+                        "finished": False,
+                        "status": session.status,
+                    }
 
 
+                current_q = session.questions[session.current_index]
+                order = session.current_index + 1
 
 
-        if session.status == InterviewSession.Status.IN_PROGRESS:
-            if not message:
-                return {
-                    "reply": InterviewSessionService.format_question(session),
-                    "finished": False,
-                }
-
-
-
-            current_q = session.questions[session.current_index]
-            order = session.current_index + 1
-
-            with transaction.atomic():
                 InterviewAnswer.objects.create(
                     session=session,
                     order=order,
@@ -207,8 +208,6 @@ class InterviewSessionService:
                     question_text=current_q["text"],
                     answer_text=message,
                 )
-
-
 
 
                 session.current_index += 1
@@ -220,23 +219,22 @@ class InterviewSessionService:
                 else:
                     session.save(update_fields=["current_index"])
 
+                if is_last:
+                    return {
+                        "reply": "Thank you, that's everything. HR will be in touch.",
+                        "finished": True,
+                        "status": session.status,
+                    }
 
 
-            if is_last:
                 return {
-                    "reply": "Thank you, that's everything. HR will be in touch.",
-                    "finished": True,
+                    "reply": InterviewSessionService.format_question(session),
+                    "finished": False,
+                    "status": session.status,
                 }
 
 
-
-            return {
-                "reply": InterviewSessionService.format_question(session),
-                "finished": False,
-            }
-
-
-        raise ValueError(f"Interview session is not active (status: {session.status}).")
+            raise ValueError(f"Interview session is not active (status: {session.status}).")
 
 
 

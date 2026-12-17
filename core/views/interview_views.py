@@ -80,11 +80,10 @@ class RecordAnswerView(APIView):
             {
                 "reply": result["reply"],
                 "finished": result["finished"],
-                "status": session.status,
+                "status": result["status"],
             },
             status=status.HTTP_200_OK,
         )
-
 
 class EvaluateInterviewView(APIView):
     def post(self, request, pk):
